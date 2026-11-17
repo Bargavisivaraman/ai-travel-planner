@@ -5,6 +5,7 @@ import {
   formatCurrency,
   formatDate,
   initials,
+  safeCallbackUrl,
   slugify,
   tripDuration,
 } from "@/lib/utils";
@@ -74,6 +75,26 @@ describe("initials", () => {
   it("falls back to the email prefix, then TP", () => {
     expect(initials(null, "zoe@example.com")).toBe("ZO");
     expect(initials()).toBe("TP");
+  });
+});
+
+describe("safeCallbackUrl", () => {
+  it("keeps same-site paths", () => {
+    expect(safeCallbackUrl("/trips/abc123")).toBe("/trips/abc123");
+    expect(safeCallbackUrl("/favorites?tab=all")).toBe("/favorites?tab=all");
+  });
+
+  it("falls back for missing values", () => {
+    expect(safeCallbackUrl(null)).toBe("/dashboard");
+    expect(safeCallbackUrl("")).toBe("/dashboard");
+    expect(safeCallbackUrl(undefined, "/home")).toBe("/home");
+  });
+
+  it("rejects absolute and protocol-relative URLs", () => {
+    expect(safeCallbackUrl("https://evil.example")).toBe("/dashboard");
+    expect(safeCallbackUrl("//evil.example/phish")).toBe("/dashboard");
+    expect(safeCallbackUrl("/\\evil.example")).toBe("/dashboard");
+    expect(safeCallbackUrl("javascript:alert(1)")).toBe("/dashboard");
   });
 });
 
