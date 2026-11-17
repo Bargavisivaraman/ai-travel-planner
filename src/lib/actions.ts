@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser, getOwnedTrip } from "@/lib/session";
-import { tripSchema } from "@/lib/validations";
+import { tripSchema, generatedDaysSchema } from "@/lib/validations";
 import {
   suggestPackingList,
   defaultChecklist,
@@ -15,6 +15,16 @@ function parseDate(value: FormDataEntryValue | null): Date | null {
   if (!value || typeof value !== "string" || value.trim() === "") return null;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Highest dayNumber in a trip (0 when it has no days). Using the max instead
+ * of a row count keeps new days unique after a middle day is deleted. */
+async function highestDayNumber(tripId: string): Promise<number> {
+  const agg = await prisma.itineraryDay.aggregate({
+    where: { tripId },
+    _max: { dayNumber: true },
+  });
+  return agg._max.dayNumber ?? 0;
 }
 
 // --------------------------- Trips ---------------------------
@@ -136,7 +146,10 @@ export async function addCity(tripId: string, formData: FormData) {
 export async function deleteCity(tripId: string, cityId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.city.delete({ where: { id: cityId } });
+  const { count } = await prisma.city.deleteMany({
+    where: { id: cityId, tripId },
+  });
+  if (count === 0) throw new Error("City not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -150,19 +163,21 @@ export async function saveGeneratedItinerary(
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
 
+  const validated = generatedDaysSchema.safeParse(itinerary?.days);
+  if (!validated.success) throw new Error("Invalid itinerary data");
+  const parsedDays = validated.data;
+
   if (replace) {
     await prisma.itineraryDay.deleteMany({ where: { tripId } });
   }
-  const existingCount = replace
-    ? 0
-    : await prisma.itineraryDay.count({ where: { tripId } });
+  const baseDayNumber = replace ? 0 : await highestDayNumber(tripId);
 
-  for (let i = 0; i < itinerary.days.length; i++) {
-    const day = itinerary.days[i];
+  for (let i = 0; i < parsedDays.length; i++) {
+    const day = parsedDays[i];
     await prisma.itineraryDay.create({
       data: {
         tripId,
-        dayNumber: existingCount + i + 1,
+        dayNumber: baseDayNumber + i + 1,
         city: day.city,
         summary: day.summary,
         activities: {
@@ -185,11 +200,11 @@ export async function saveGeneratedItinerary(
 export async function addDay(tripId: string, formData: FormData) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  const count = await prisma.itineraryDay.count({ where: { tripId } });
+  const maxDay = await highestDayNumber(tripId);
   await prisma.itineraryDay.create({
     data: {
       tripId,
-      dayNumber: count + 1,
+      dayNumber: maxDay + 1,
       date: parseDate(formData.get("date")),
       city: (formData.get("city") as string) || null,
       summary: (formData.get("summary") as string) || null,
@@ -201,7 +216,10 @@ export async function addDay(tripId: string, formData: FormData) {
 export async function deleteDay(tripId: string, dayId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.itineraryDay.delete({ where: { id: dayId } });
+  const { count } = await prisma.itineraryDay.deleteMany({
+    where: { id: dayId, tripId },
+  });
+  if (count === 0) throw new Error("Day not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -212,6 +230,10 @@ export async function addActivity(
 ) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
+  const day = await prisma.itineraryDay.findFirst({
+    where: { id: dayId, tripId },
+  });
+  if (!day) throw new Error("Day not found");
   const title = (formData.get("title") as string)?.trim();
   if (!title) throw new Error("Activity title required");
   const count = await prisma.activity.count({ where: { dayId } });
@@ -240,7 +262,10 @@ export async function addActivity(
 export async function deleteActivity(tripId: string, activityId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.activity.delete({ where: { id: activityId } });
+  const { count } = await prisma.activity.deleteMany({
+    where: { id: activityId, day: { tripId } },
+  });
+  if (count === 0) throw new Error("Activity not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -269,7 +294,10 @@ export async function addExpense(tripId: string, formData: FormData) {
 export async function deleteExpense(tripId: string, expenseId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.expense.delete({ where: { id: expenseId } });
+  const { count } = await prisma.expense.deleteMany({
+    where: { id: expenseId, tripId },
+  });
+  if (count === 0) throw new Error("Expense not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -294,14 +322,21 @@ export async function addPackingItem(tripId: string, formData: FormData) {
 export async function togglePackingItem(tripId: string, itemId: string, packed: boolean) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.packingItem.update({ where: { id: itemId }, data: { packed } });
+  const { count } = await prisma.packingItem.updateMany({
+    where: { id: itemId, tripId },
+    data: { packed },
+  });
+  if (count === 0) throw new Error("Item not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
 export async function deletePackingItem(tripId: string, itemId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.packingItem.delete({ where: { id: itemId } });
+  const { count } = await prisma.packingItem.deleteMany({
+    where: { id: itemId, tripId },
+  });
+  if (count === 0) throw new Error("Item not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -357,14 +392,21 @@ export async function addChecklistItem(tripId: string, formData: FormData) {
 export async function toggleChecklistItem(tripId: string, itemId: string, done: boolean) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.checklistItem.update({ where: { id: itemId }, data: { done } });
+  const { count } = await prisma.checklistItem.updateMany({
+    where: { id: itemId, tripId },
+    data: { done },
+  });
+  if (count === 0) throw new Error("Item not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
 export async function deleteChecklistItem(tripId: string, itemId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.checklistItem.delete({ where: { id: itemId } });
+  const { count } = await prisma.checklistItem.deleteMany({
+    where: { id: itemId, tripId },
+  });
+  if (count === 0) throw new Error("Item not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -410,7 +452,10 @@ export async function addNote(tripId: string, formData: FormData) {
 export async function deleteNote(tripId: string, noteId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
-  await prisma.note.delete({ where: { id: noteId } });
+  const { count } = await prisma.note.deleteMany({
+    where: { id: noteId, tripId },
+  });
+  if (count === 0) throw new Error("Note not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
