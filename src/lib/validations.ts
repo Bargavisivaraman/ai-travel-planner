@@ -24,6 +24,34 @@ export const tripSchema = z.object({
   isPublic: z.boolean().default(false),
 });
 
+// Shape of AI-generated itinerary days. Generated content (from the OpenAI
+// API or the save action's caller) is untrusted, so unknown fields are
+// normalized instead of crashing: bad activity types fall back to OTHER,
+// bad costs to 0, and activities without a title are dropped.
+const generatedActivitySchema = z.object({
+  time: z.string().max(40).catch(""),
+  title: z.string().max(300).catch(""),
+  description: z.string().max(2000).catch(""),
+  location: z.string().max(300).catch(""),
+  type: z
+    .enum(["SIGHTSEEING", "FOOD", "TRANSPORT", "HOTEL", "FLIGHT", "RELAX", "OTHER"])
+    .catch("OTHER"),
+  cost: z.coerce.number().min(0).max(1_000_000).catch(0),
+});
+
+export const generatedDaySchema = z.object({
+  dayNumber: z.coerce.number().int().min(1).catch(1),
+  city: z.string().max(200).catch(""),
+  summary: z.string().max(2000).catch(""),
+  activities: z
+    .array(generatedActivitySchema)
+    .max(20)
+    .catch([])
+    .transform((acts) => acts.filter((a) => a.title.trim().length > 0)),
+});
+
+export const generatedDaysSchema = z.array(generatedDaySchema).min(1).max(31);
+
 export const generateSchema = z.object({
   destination: z.string().min(2, "Destination is required").max(120),
   days: z.coerce.number().int().min(1).max(21),
