@@ -61,6 +61,20 @@ export function initials(name?: string | null, email?: string | null) {
   return "TP";
 }
 
+/** Only allow same-site redirect targets (a path like "/trips/abc").
+ * Anything absolute or protocol-relative falls back, preventing open
+ * redirects via a crafted ?callbackUrl= on the login page. */
+export function safeCallbackUrl(
+  url: string | null | undefined,
+  fallback = "/dashboard"
+) {
+  if (!url) return fallback;
+  if (!url.startsWith("/") || url.startsWith("//") || url.startsWith("/\\")) {
+    return fallback;
+  }
+  return url;
+}
+
 export function slugify(text: string) {
   return text
     .toLowerCase()
