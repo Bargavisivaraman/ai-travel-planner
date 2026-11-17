@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import type { GenerateInput } from "@/lib/validations";
+import { generatedDaysSchema, type GenerateInput } from "@/lib/validations";
 
 export type GeneratedActivity = {
   time: string;
@@ -77,13 +77,15 @@ Include 3-5 activities per day with approximate per-person costs in USD.`;
   const raw = completion.choices[0]?.message?.content;
   if (!raw) return null;
 
-  const parsed = JSON.parse(raw) as { days?: GeneratedDay[] };
-  if (!parsed.days || !Array.isArray(parsed.days) || parsed.days.length === 0) {
-    return null;
-  }
+  // Model output is untrusted: normalize it, and fall back to the engine
+  // (by returning null) when it does not look like an itinerary at all.
+  const parsed = JSON.parse(raw) as { days?: unknown };
+  const days = generatedDaysSchema.safeParse(parsed.days);
+  if (!days.success) return null;
+
   return {
     destination: input.destination,
-    days: parsed.days.slice(0, input.days),
+    days: days.data.slice(0, input.days),
     source: "openai",
   };
 }
