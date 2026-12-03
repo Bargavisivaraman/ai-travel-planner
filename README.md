@@ -120,7 +120,7 @@ src/
     (app)/              Authenticated area (dashboard, trips, favorites, admin)
     api/                Route handlers (auth, register, generate)
     login, register     Auth pages
-    share/[slug]        Public itinerary page
+    share/[token]       Public read-only itinerary page (token link)
   components/           UI primitives and feature components
   lib/
     actions.ts          Server actions (all CRUD)
