@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -118,6 +119,33 @@ export async function toggleTripPublic(tripId: string, isPublic: boolean) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
   await prisma.trip.update({ where: { id: tripId }, data: { isPublic } });
+  revalidatePath(`/trips/${tripId}`);
+}
+
+/** Turns on the read-only share link for a trip the caller owns and returns
+ * its token. An existing token is kept, so re-enabling never invalidates a
+ * link that is already in circulation. */
+export async function enableTripSharing(tripId: string): Promise<string> {
+  const trip = await getOwnedTrip(tripId);
+  if (!trip) throw new Error("Trip not found");
+  if (trip.shareToken) return trip.shareToken;
+  const token = randomUUID();
+  await prisma.trip.update({
+    where: { id: tripId },
+    data: { shareToken: token },
+  });
+  revalidatePath(`/trips/${tripId}`);
+  return token;
+}
+
+/** Revokes the read-only share link: nulls the token so the old URL 404s. */
+export async function disableTripSharing(tripId: string): Promise<void> {
+  const trip = await getOwnedTrip(tripId);
+  if (!trip) throw new Error("Trip not found");
+  await prisma.trip.update({
+    where: { id: tripId },
+    data: { shareToken: null },
+  });
   revalidatePath(`/trips/${tripId}`);
 }
 

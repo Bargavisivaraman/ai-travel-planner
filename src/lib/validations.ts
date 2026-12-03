@@ -52,6 +52,16 @@ export const generatedDaySchema = z.object({
 
 export const generatedDaysSchema = z.array(generatedDaySchema).min(1).max(31);
 
+/** Opaque share identifiers: a UUID shareToken or a legacy cuid shareSlug.
+ * Empty, short or odd-charactered values are rejected before they reach the
+ * database, so a trip whose shareToken is NULL can never be matched. */
+export const shareTokenSchema = z
+  .string()
+  .trim()
+  .min(16, "Invalid share token")
+  .max(64, "Invalid share token")
+  .regex(/^[A-Za-z0-9-]+$/, "Invalid share token");
+
 export const generateSchema = z.object({
   destination: z.string().min(2, "Destination is required").max(120),
   days: z.coerce.number().int().min(1).max(21),
