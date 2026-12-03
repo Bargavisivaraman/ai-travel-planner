@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Plane, Calendar, Users, MapPin, Wallet } from "lucide-react";
+import { Plane, Calendar, Users, MapPin, Wallet, Luggage } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { sharedTripWhere } from "@/lib/share";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ModeToggle } from "@/components/mode-toggle";
@@ -23,12 +24,11 @@ const ACTIVITY_EMOJI: Record<string, string> = {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ token: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const trip = await prisma.trip.findFirst({
-    where: { shareSlug: slug, isPublic: true },
-  });
+  const { token } = await params;
+  const where = sharedTripWhere(token);
+  const trip = where ? await prisma.trip.findFirst({ where }) : null;
   if (!trip) return { title: "Itinerary not found" };
   return {
     title: `${trip.title} — Shared itinerary`,
@@ -39,11 +39,16 @@ export async function generateMetadata({
 export default async function SharePage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ token: string }>;
 }) {
-  const { slug } = await params;
+  const { token } = await params;
+  // Reject empty or malformed tokens before touching the database so a trip
+  // whose shareToken is NULL can never be matched.
+  const where = sharedTripWhere(token);
+  if (!where) notFound();
+
   const trip = await prisma.trip.findFirst({
-    where: { shareSlug: slug, isPublic: true },
+    where,
     include: {
       user: { select: { name: true } },
       cities: { orderBy: { order: "asc" } },
@@ -51,11 +56,21 @@ export default async function SharePage({
         orderBy: { dayNumber: "asc" },
         include: { activities: { orderBy: { order: "asc" } } },
       },
+      packing: { orderBy: [{ category: "asc" }, { name: "asc" }] },
     },
   });
   if (!trip) notFound();
 
   const days = tripDuration(trip.startDate, trip.endDate);
+
+  // Packing summary, grouped by category — names and quantities only.
+  const packingByCat = trip.packing.reduce<Record<string, typeof trip.packing>>(
+    (acc, item) => {
+      (acc[item.category] ||= []).push(item);
+      return acc;
+    },
+    {}
+  );
 
   return (
     <>
@@ -68,7 +83,7 @@ export default async function SharePage({
             Wanderlust
           </Link>
           <div className="flex items-center gap-2">
-            <Badge variant="secondary">Public itinerary</Badge>
+            <Badge variant="secondary">Shared itinerary · read-only</Badge>
             <ModeToggle />
           </div>
         </div>
@@ -157,6 +172,33 @@ export default async function SharePage({
               </Card>
             ))}
           </div>
+        )}
+
+        {trip.packing.length > 0 && (
+          <>
+            <h2 className="mb-4 mt-10 flex items-center gap-2 text-2xl font-bold">
+              <Luggage className="h-6 w-6" /> Packing list
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {Object.entries(packingByCat).map(([cat, items]) => (
+                <Card key={cat}>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base">{cat}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-1 text-sm">
+                      {items.map((item) => (
+                        <li key={item.id} className="text-muted-foreground">
+                          {item.name}
+                          {item.quantity > 1 ? ` ×${item.quantity}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </>
         )}
 
         <div className="mt-12 rounded-xl border bg-card p-6 text-center">

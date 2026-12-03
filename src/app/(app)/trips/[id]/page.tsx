@@ -174,11 +174,7 @@ export default async function TripPage({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ShareToggle
-                tripId={trip.id}
-                slug={trip.shareSlug}
-                isPublic={trip.isPublic}
-              />
+              <ShareToggle tripId={trip.id} shareToken={trip.shareToken} />
               <Link
                 href={`/trips/${id}/edit`}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
