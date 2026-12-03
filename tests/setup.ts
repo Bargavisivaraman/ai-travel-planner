@@ -25,3 +25,21 @@ if (typeof window !== "undefined") {
     }
   }
 }
+
+// Without vitest globals, Testing Library's auto-cleanup never registers —
+// renders then leak across tests in a file. Register it explicitly, and stub
+// ResizeObserver for recharts' ResponsiveContainer.
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+
+afterEach(() => cleanup());
+
+if (typeof window !== "undefined" && !("ResizeObserver" in window)) {
+  class RO {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  (window as unknown as { ResizeObserver: unknown }).ResizeObserver = RO;
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = RO;
+}
