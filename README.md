@@ -95,7 +95,7 @@ The login form is pre-filled with the demo user credentials.
 | `npm run build`     | Generate Prisma client and build         |
 | `npm run start`     | Start the production server              |
 | `npm run lint`      | Run ESLint                               |
-| `npm test`          | Run the Vitest suite (~100 tests)        |
+| `npm test`          | Run the Vitest suite (~125 tests)        |
 | `npm run test:coverage` | Suite with a V8 coverage report      |
 | `npm run typecheck` | Run the TypeScript compiler (no emit)    |
 | `npm run db:push`   | Push the Prisma schema to the database   |
@@ -108,9 +108,12 @@ The login form is pre-filled with the demo user credentials.
 
 The suite runs offline: Zod schemas (trips, auth, AI-generated itineraries),
 the local itinerary engine, session and ownership guards, share-link token
-rules, and component behavior (theme toggle, expense chart, share toggle,
-delete button, navbar, and the AI generator flow) via Testing Library on a
-jsdom environment scoped to `tests/components/`. CI runs it on every push.
+rules, the register and generate API routes (validation, auth, the
+duplicate-email race, error hygiene), and component behavior (trip form,
+sign-up page, theme toggle, expense chart, share toggle, delete button,
+check toggle, action runner, navbar, and the AI generator flow) via Testing
+Library on a jsdom environment scoped to `tests/components/`. CI runs it on
+every push.
 
 ## Environment variables
 
