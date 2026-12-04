@@ -49,3 +49,54 @@ describe("TripForm (new trip)", () => {
     expect(screen.getByRole("button", { name: "Update trip" })).toBeInTheDocument();
   });
 });
+
+describe("TripForm (editing an existing trip)", () => {
+  const TRIP = {
+    title: "Tokyo in spring",
+    description: "Cherry blossoms",
+    coverImage: "https://images.example/tokyo.jpg",
+    startDate: new Date("2026-04-01T00:00:00.000Z"),
+    endDate: "2026-04-09",
+    budget: 3500,
+    currency: "JPY",
+    travelers: 2,
+    status: "BOOKED",
+    isPublic: true,
+  };
+
+  it("prefills every field from the trip", () => {
+    render(<TripForm action={vi.fn()} trip={TRIP} />);
+
+    expect(screen.getByLabelText("Trip title *")).toHaveValue("Tokyo in spring");
+    expect(screen.getByLabelText("Description")).toHaveValue("Cherry blossoms");
+    expect(screen.getByLabelText("Cover image URL")).toHaveValue(
+      "https://images.example/tokyo.jpg",
+    );
+    expect(screen.getByLabelText("Budget")).toHaveValue(3500);
+    expect(screen.getByLabelText("Currency")).toHaveValue("JPY");
+    expect(screen.getByLabelText("Travelers")).toHaveValue(2);
+    expect(screen.getByLabelText("Status")).toHaveValue("BOOKED");
+    expect(screen.getByLabelText(/public & shareable/)).toBeChecked();
+  });
+
+  it("normalizes Date objects and ISO strings into date-input values", () => {
+    render(<TripForm action={vi.fn()} trip={TRIP} />);
+
+    // A Date arrives from Prisma, a string from serialized props; both must
+    // land in the yyyy-mm-dd shape the native date input requires.
+    expect(screen.getByLabelText("Start date")).toHaveValue("2026-04-01");
+    expect(screen.getByLabelText("End date")).toHaveValue("2026-04-09");
+  });
+
+  it("leaves the date inputs empty for missing or unparseable dates", () => {
+    render(
+      <TripForm
+        action={vi.fn()}
+        trip={{ ...TRIP, startDate: null, endDate: "not-a-date" }}
+      />,
+    );
+
+    expect(screen.getByLabelText("Start date")).toHaveValue("");
+    expect(screen.getByLabelText("End date")).toHaveValue("");
+  });
+});
