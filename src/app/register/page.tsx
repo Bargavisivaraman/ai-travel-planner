@@ -19,12 +19,24 @@ export default function RegisterPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const res = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
+
+    let res: Response;
+    let data: { error?: string };
+    try {
+      res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      data = await res.json();
+    } catch {
+      // A network drop used to reject unhandled here, leaving the button
+      // stuck on "Creating account…" with no feedback.
+      setLoading(false);
+      toast.error("Could not reach the server. Please try again.");
+      return;
+    }
+
     if (!res.ok) {
       setLoading(false);
       toast.error(data.error || "Registration failed");
