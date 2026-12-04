@@ -32,6 +32,19 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (err) {
+    // Two simultaneous sign-ups with the same email can both pass the
+    // findUnique pre-check; the loser then hits the unique constraint
+    // (Prisma P2002). That is a duplicate account, not a server fault.
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "An account with this email already exists" },
+        { status: 409 }
+      );
+    }
     console.error("register error", err);
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },
