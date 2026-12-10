@@ -13,6 +13,9 @@ Built with Next.js 15 (App Router), TypeScript, Tailwind CSS, Prisma, PostgreSQL
 - **Multi-city trip support** with arrival and departure dates
 - **Budget planner** with a category breakdown chart
 - **Daily schedule builder** with typed activities and per-activity costs
+- **Exports**: trip expenses as CSV (RFC 4180, spreadsheet formula prefixes
+  neutralized) and the itinerary as an .ics calendar for Google/Apple/Outlook,
+  both owner-scoped
 - **Hotel, flight, activity, and location notes**
 - **Packing list generator** tuned to trip length and season
 - **Travel checklist** with a one-click standard checklist
@@ -95,7 +98,7 @@ The login form is pre-filled with the demo user credentials.
 | `npm run build`     | Generate Prisma client and build         |
 | `npm run start`     | Start the production server              |
 | `npm run lint`      | Run ESLint                               |
-| `npm test`          | Run the Vitest suite (~125 tests)        |
+| `npm test`          | Run the Vitest suite (~148 tests)        |
 | `npm run test:coverage` | Suite with a V8 coverage report      |
 | `npm run typecheck` | Run the TypeScript compiler (no emit)    |
 | `npm run db:push`   | Push the Prisma schema to the database   |
