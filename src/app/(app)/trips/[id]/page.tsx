@@ -487,10 +487,18 @@ export default async function TripPage({
           </div>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg">
                 Expenses · {formatCurrency(spent, trip.currency)} spent
               </CardTitle>
+              {trip.expenses.length > 0 && (
+                <a
+                  href={`/api/trips/${trip.id}/export/expenses`}
+                  className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Export CSV
+                </a>
+              )}
             </CardHeader>
             <CardContent>
               {trip.expenses.length === 0 ? (
