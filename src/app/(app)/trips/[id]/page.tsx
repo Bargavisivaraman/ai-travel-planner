@@ -243,12 +243,22 @@ export default async function TripPage({
 
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold">Daily schedule</h2>
-            <form action={addDay.bind(null, id)}>
-              <input type="hidden" name="city" value={trip.cities[0]?.name || ""} />
-              <Button type="submit" variant="outline" size="sm">
-                + Add empty day
-              </Button>
-            </form>
+            <div className="flex items-center gap-3">
+              {trip.days.length > 0 && (
+                <a
+                  href={`/api/trips/${trip.id}/export/calendar`}
+                  className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Add to calendar (.ics)
+                </a>
+              )}
+              <form action={addDay.bind(null, id)}>
+                <input type="hidden" name="city" value={trip.cities[0]?.name || ""} />
+                <Button type="submit" variant="outline" size="sm">
+                  + Add empty day
+                </Button>
+              </form>
+            </div>
           </div>
 
           {trip.days.length === 0 ? (
