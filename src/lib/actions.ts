@@ -287,6 +287,29 @@ export async function addActivity(
   revalidatePath(`/trips/${tripId}`);
 }
 
+export async function updateActivity(
+  tripId: string,
+  activityId: string,
+  formData: FormData
+) {
+  const trip = await getOwnedTrip(tripId);
+  if (!trip) throw new Error("Trip not found");
+  const title = (formData.get("title") as string)?.trim();
+  if (!title) throw new Error("Activity title required");
+  // Scoped through the day relation, like deleteActivity.
+  const { count } = await prisma.activity.updateMany({
+    where: { id: activityId, day: { tripId } },
+    data: {
+      title,
+      time: (formData.get("time") as string) || null,
+      location: (formData.get("location") as string) || null,
+      cost: Number(formData.get("cost")) || 0,
+    },
+  });
+  if (count === 0) throw new Error("Activity not found");
+  revalidatePath(`/trips/${tripId}`);
+}
+
 export async function deleteActivity(tripId: string, activityId: string) {
   const trip = await getOwnedTrip(tripId);
   if (!trip) throw new Error("Trip not found");
@@ -316,6 +339,35 @@ export async function addExpense(tripId: string, formData: FormData) {
       date: parseDate(formData.get("date")) ?? new Date(),
     },
   });
+  revalidatePath(`/trips/${tripId}`);
+}
+
+export async function updateExpense(
+  tripId: string,
+  expenseId: string,
+  formData: FormData
+) {
+  const trip = await getOwnedTrip(tripId);
+  if (!trip) throw new Error("Trip not found");
+  const description = (formData.get("description") as string)?.trim();
+  const amount = Number(formData.get("amount"));
+  if (!description || Number.isNaN(amount)) {
+    throw new Error("Description and amount are required");
+  }
+  // updateMany so the tripId stays in the WHERE clause: a crafted expenseId
+  // belonging to someone else's trip matches nothing instead of updating.
+  const { count } = await prisma.expense.updateMany({
+    where: { id: expenseId, tripId },
+    data: {
+      description,
+      amount,
+      category: (formData.get("category") as string) || "General",
+      ...(parseDate(formData.get("date"))
+        ? { date: parseDate(formData.get("date"))! }
+        : {}),
+    },
+  });
+  if (count === 0) throw new Error("Expense not found");
   revalidatePath(`/trips/${tripId}`);
 }
 
